@@ -125,6 +125,17 @@ Both `recorder.py` and `transcribe_server.py` load `config.yaml` independently
 at their own startup (`load_config()` in each file) — there is no shared
 runtime config object between the two processes, only the shared file on disk.
 
+Because they communicate only over HTTP (`recorder.py` POSTs to
+`config.yaml`'s `server_url`), the two processes need not live on the same
+machine. `transcribe_server.py` can run on a remote GPU host (see the CPU
+constraint below) while `recorder.py` stays on the Mac with the microphone;
+point the Mac's `server_url` at the remote host and run the server bound to
+`0.0.0.0` there. Dependencies are split for this: `requirements.txt` is the
+full Mac set (includes the macOS-only recorder + py2app packages), while
+`requirements-server.txt` is `transcribe_server.py`'s subset with those
+Mac-only packages removed so it installs on Linux. On a CUDA host, install the
+matching `cuXXX` torch build first, then `requirements-server.txt`.
+
 ### Testing conventions
 
 Tests mock out everything requiring real hardware/models/network:
@@ -138,6 +149,13 @@ tests: fake the boundary (hardware, model, network), not the logic under test.
 
 ### Key constraint affecting any ASR/diarization changes
 
-No GPU acceleration is available: faster-whisper (CTranslate2) has no MPS
-backend, only CUDA/CPU, and pyannote/PyTorch diarization has no MPS path
-wired up in WhisperX either. All ASR/diarization work here runs on CPU.
+No GPU acceleration is available *on Apple Silicon*: faster-whisper
+(CTranslate2) has no MPS backend, only CUDA/CPU, and pyannote/PyTorch
+diarization has no MPS path wired up in WhisperX either. So when
+`transcribe_server.py` runs locally on the Mac (`device: cpu`), all
+ASR/diarization runs on CPU — slow: a 90-minute recording can take tens of
+minutes, dominated by the single blocking pyannote diarization pass (which is
+why `/transcribe-stream` heartbeats through it). The escape hatch is running
+the server on a remote **CUDA** host (`device: cuda`, `compute_type:
+float16`), where the same code is ~10-30x faster; the Mac's recorder just
+points `server_url` at it. There is no MPS path — GPU means CUDA, elsewhere.
