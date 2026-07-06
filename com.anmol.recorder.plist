@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.anmol.recorder</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>__PROJECT_DIR__/MeetingRecorder.app/Contents/MacOS/MeetingRecorder</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>__PROJECT_DIR__</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <!-- recorder.py is a GUI (rumps) app and needs the user's active GUI session
+         for CoreAudio mic access and global hotkeys — LaunchAgent (not
+         LaunchDaemon) runs it in that session instead of as a root-level
+         background daemon with no GUI/audio access.
+
+         It's launched via MeetingRecorder.app (a standalone py2app build of
+         recorder.py, see setup_recorder_app.py) rather than .venv/bin/python
+         directly: the venv's python binary re-execs at runtime into a
+         shared, machine-wide `Resources/Python.app/Contents/MacOS/Python`
+         process (bundle id org.python.python) the moment rumps needs a
+         WindowServer connection, so it can never hold its own distinct TCC
+         (Microphone / Input Monitoring) grant — that identity is shared by
+         every GUI-capable Python script on the machine. A py2app build
+         embeds its own interpreter and never re-execs, so MeetingRecorder
+         gets an independently grantable identity. -->
+
+    <key>StandardOutPath</key>
+    <string>__PROJECT_DIR__/logs/recorder.out.log</string>
+
+    <key>StandardErrorPath</key>
+    <string>__PROJECT_DIR__/logs/recorder.err.log</string>
+</dict>
+</plist>

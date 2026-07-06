@@ -1,0 +1,46 @@
+# Local Meeting Recorder configuration
+
+# Global hotkey that toggles recording start/stop (pynput key name, e.g. "f9", "f8", "<ctrl>+<alt>+r")
+hotkey: "f5"
+
+# Where recorded .wav files (and transcripts) are saved
+save_dir: "~/Recordings"
+
+# Base URL of the transcribe_server.py FastAPI service
+server_url: "http://localhost:8000"
+
+# Microphone sample rate — 16kHz mono is WhisperX's preferred input format
+sample_rate: 16000
+channels: 1
+
+# WhisperX transcription settings
+whisper_model: "small"
+compute_type: "int8"
+device: "cpu"
+language: "en"
+
+# Diarization speaker bounds — 2 for 1:1 calls, up to 5 for small group meetings
+min_speakers: 2
+max_speakers: 5
+
+# Blend system audio (e.g. the other side of a call, meeting app audio) into
+# the recording alongside the mic, captured via ScreenCaptureKit. Requires
+# macOS 13+ and the "Screen & System Audio Recording" grant (Privacy &
+# Security) for MeetingRecorder.app. Falls back to mic-only if unavailable
+# (e.g. permission not yet granted) rather than failing the recording.
+system_audio:
+  enabled: true
+
+# LLM provider for action-item extraction: "ollama" | "claude" | "openai"
+llm_provider: "ollama"
+
+llm:
+  ollama:
+    base_url: "http://localhost:11434"
+    model: "llama3.1"
+  claude:
+    model: "claude-sonnet-5"
+    max_tokens: 4096
+  openai:
+    model: "gpt-4o"
+    max_tokens: 4096
