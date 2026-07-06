@@ -1,0 +1,24 @@
+[Unit]
+Description=WhisperX transcribe server (GPU)
+# Ollama serves /extract-tasks; start after it so task extraction works on boot.
+After=network-online.target ollama.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/overheard
+# HF_TOKEN is required (pyannote is gated). Keep it out of this (world-readable)
+# unit file — read it from a root-only env file instead:
+#   echo 'HF_TOKEN=hf_...' | sudo tee /etc/transcribe-server.env
+#   sudo chmod 600 /etc/transcribe-server.env
+EnvironmentFile=/etc/transcribe-server.env
+ExecStart=/home/ubuntu/overheard/.venv/bin/python -m uvicorn transcribe_server:app --host 0.0.0.0 --port 8000
+Restart=on-failure
+RestartSec=5
+# Model loading at startup is slow (first boot also downloads ~2GB of models);
+# don't let systemd mistake it for a hang.
+TimeoutStartSec=300
+
+[Install]
+WantedBy=multi-user.target
