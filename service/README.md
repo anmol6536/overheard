@@ -6,8 +6,9 @@ and survives SSH disconnects. The Mac's `recorder.py` reaches it over the Azure
 VPN via `server_url` in `config.yaml`.
 
 This assumes the repo is cloned at `/home/ubuntu/overheard` with a `.venv`
-holding the CUDA torch build + `requirements-server.txt` (see repo CLAUDE.md),
-and `config.yaml` on the VM set to `device: cuda`, `compute_type: float16`.
+holding the CUDA torch build + `requirements-server.txt`, and `config.yaml`
+on the VM set to `device: cuda`, `compute_type: float16` — see "Running the
+transcription server on a remote GPU host" in the repo README for that setup.
 
 ## Install (on the VM)
 

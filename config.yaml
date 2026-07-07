@@ -6,8 +6,11 @@ hotkey: "f5"
 # Where recorded .wav files (and transcripts) are saved
 save_dir: "~/Recordings"
 
-# Base URL of the transcribe_server.py FastAPI service
-server_url: "http://localhost:8000"
+# Base URL of the transcribe_server.py FastAPI service.
+# Points at the remote CUDA GPU box (vm-ollama-ds-sandbox, T4) over the Azure
+# VPN — transcription runs there, not locally. Change back to
+# http://localhost:8000 to use a local CPU transcribe_server instead.
+server_url: "http://10.232.33.101:8000"
 
 # Microphone sample rate — 16kHz mono is WhisperX's preferred input format
 sample_rate: 16000

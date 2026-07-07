@@ -44,6 +44,13 @@ LaunchAgents:
 - **`llm_providers.py`** — a strategy-pattern `LLMProvider` with Claude,
   OpenAI, and Ollama implementations, selected purely by `config.yaml`.
 
+Because the two processes talk only over HTTP (`recorder.py` POSTs to
+whatever `server_url` in `config.yaml` points at), they don't have to live
+on the same machine: the recorder stays on the Mac with the microphone,
+while `transcribe_server.py` can run on a remote CUDA GPU box for a
+~10–30x transcription speedup. See
+[Running the transcription server on a remote GPU host](#running-the-transcription-server-on-a-remote-gpu-host).
+
 ### Why no Docker
 
 `rumps` (menu bar UI), `sounddevice` (mic access), and `pynput` (global
@@ -216,13 +223,64 @@ per-source gain (`_mix` in `recorder.py`) rather than sample-accurately
 aligned — fine for meeting audio where a few tens of milliseconds of drift
 isn't perceptible.
 
+## Running the transcription server on a remote GPU host
+
+Locally on Apple Silicon everything runs on CPU (see
+[Known constraints](#known-constraints)), which is fine for short meetings
+but slow for long ones. Since the recorder only ever talks to
+`server_url`, the heavy lifting can be moved to any Linux box with a CUDA
+GPU while the recorder stays on the Mac — same code, ~10–30x faster.
+
+On the GPU host:
+
+1. Clone this repo and create a venv.
+2. Install the CUDA-matched torch build **first**, then the server-only
+   dependency set (`requirements-server.txt` is `requirements.txt` minus
+   the macOS-only recorder/py2app packages, which won't build on Linux):
+
+   ```sh
+   pip install torch --index-url https://download.pytorch.org/whl/cu124  # match your CUDA version
+   pip install -r requirements-server.txt
+   ```
+
+3. Set `HF_TOKEN` in the environment (same gated-model acceptance as in
+   Setup step 2 — the server raises at startup without it).
+4. In that host's `config.yaml`, set `device: cuda` and
+   `compute_type: float16`. The two processes each read their own local
+   `config.yaml`, so the Mac's `device`/`compute_type` values are ignored
+   for remote transcription — only the server's copy matters. Each
+   recording's `.met` file records what the server actually used, so
+   there's no ambiguity after the fact.
+5. Run the server bound to all interfaces (running
+   `python transcribe_server.py` directly binds `127.0.0.1` only):
+
+   ```sh
+   uvicorn transcribe_server:app --host 0.0.0.0 --port 8000
+   ```
+
+   That's fine for a quick test, but it dies with your SSH session. For a
+   persistent setup, install the systemd unit in
+   [`service/`](service/README.md) instead — it starts the server at boot,
+   restarts it on crash, and handles `HF_TOKEN` via a root-only env file.
+
+On the Mac, point `config.yaml`'s `server_url` at the host (e.g.
+`http://10.0.0.5:8000`) and `make restart-recorder`. Verify with
+`curl http://<host>:8000/health`.
+
+Note the connection is plain HTTP and carries your meeting audio and
+transcripts — only do this over a network you trust (LAN, VPN, or an SSH
+tunnel/Tailscale), not the open internet.
+
 ## Known constraints
 
-- **No GPU acceleration.** faster-whisper (CTranslate2) only supports
-  CUDA/CPU, not Apple Metal/MPS — it throws `unsupported device mps` if
-  forced. pyannote/PyTorch diarization has no MPS path wired up in WhisperX
-  either. Expect roughly 1–1.5x realtime on CPU with `small` + `int8`. Fine
-  for batch/near-real-time notes; not meant for live captioning.
+- **No local GPU acceleration on Apple Silicon.** faster-whisper
+  (CTranslate2) only supports CUDA/CPU, not Apple Metal/MPS — it throws
+  `unsupported device mps` if forced. pyannote/PyTorch diarization has no
+  MPS path wired up in WhisperX either. Expect roughly 1–1.5x realtime on
+  CPU with `small` + `int8` — fine for batch/near-real-time notes, not
+  live captioning. GPU acceleration *is* fully supported, just not on the
+  Mac itself: run the server on a remote CUDA host (see
+  [above](#running-the-transcription-server-on-a-remote-gpu-host)).
 - **Speaker labels are anonymous** (`SPEAKER_00`, `SPEAKER_01`, ...) —
   WhisperX has no identity/name knowledge. V1 renaming is manual
   find-and-replace on the saved transcript. A natural stretch goal is a small
